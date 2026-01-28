@@ -1,0 +1,193 @@
+C51 COMPILER V9.60.7.0   RSA                                                               01/28/2026 17:09:37 PAGE 1   
+
+
+C51 COMPILER V9.60.7.0, COMPILATION OF MODULE RSA
+OBJECT MODULE PLACED IN .\Objects\RSA.obj
+COMPILER INVOKED BY: C:\Keil_v5\C51\BIN\C51.EXE RSA.c OPTIMIZE(8,SPEED) BROWSE DEBUG OBJECTEXTEND PRINT(.\Listings\RSA.l
+                    -st) TABS(2) OBJECT(.\Objects\RSA.obj)
+
+line level    source
+
+   1          #include <reg51.h> 
+   2          #include "uart.h"
+   3          #include "RSA.h"
+   4          #include "lcd.h"
+   5          #include "math.h"
+   6          
+   7          /**********************************************************************************/
+   8          
+   9          /* selection for simple public key, such that it's coprime with phi_n  - using gcd func*/ 
+  10          
+  11          uint16_t selectPubKey(uint16_t phi_n)
+  12          {
+  13   1        uint16_t e; 
+  14   1        
+  15   1        for (e = 2; e < phi_n; e++){
+  16   2          if(gcd(e,phi_n) == 1)
+  17   2            return e; 
+  18   2        }
+  19   1        
+  20   1        // what if didn't find one? is it possible? 
+  21   1      }
+  22          
+  23          
+  24          /* get the private key (d) as the modulo inverse of the public key (e) in phi_n field - using the extended
+             --Euclidean Algorithm */
+  25          
+  26          uint16_t GetPrivKey(uint16_t e, uint16_t phi_n)
+  27          {
+  28   1          // q: qutiont, r: reminder, t is our target 
+  29   1          uint16_t q,r;
+  30   1        int32_t t, t_prev, t_morePrev;    // signed long integer (4 bytes from -65536 to +65535)
+  31   1          uint16_t phi_n_reserved; 
+  32   1        
+  33   1        phi_n_reserved = phi_n; 
+  34   1          t_morePrev = 0; 
+  35   1          t_prev = 1; 
+  36   1          
+  37   1          do 
+  38   1          {
+  39   2              q = phi_n / e; 
+  40   2              
+  41   2              /* the main eq */ 
+  42   2              t = t_morePrev - q * t_prev; 
+  43   2      
+  44   2              // update the t values 
+  45   2              t_morePrev = t_prev; 
+  46   2              t_prev = t; 
+  47   2              
+  48   2              // update for the quotient 
+  49   2              r = phi_n % e; 
+  50   2              phi_n = e; 
+  51   2              e = r; 
+  52   2          }
+  53   1          while(r != 0); 
+C51 COMPILER V9.60.7.0   RSA                                                               01/28/2026 17:09:37 PAGE 2   
+
+  54   1          
+  55   1        
+  56   1          while (t_morePrev < 0)
+  57   1              t_morePrev =  t_morePrev + phi_n_reserved; 
+  58   1        
+  59   1          return t_morePrev; 
+  60   1       
+  61   1      }
+  62          
+  63          /**********************************************************************************/
+  64          
+  65          
+  66          void display_RSA_parameters(uint16_t e, uint16_t d, uint16_t phi_n)
+  67          {
+  68   1        uart_send_string("* RSA Parameters: \r"); 
+  69   1        uart_send_string("- Public Key(e) selected = "); 
+  70   1        uart_send_2Byte_DecimalToAscii(e);
+  71   1        
+  72   1        uart_send_string("\r- Private Key (d) Calculated = "); 
+  73   1        uart_send_2Byte_DecimalToAscii(d);
+  74   1        
+  75   1        uart_send_string("\r- in mod of (phi_n)= "); 
+  76   1        uart_send_2Byte_DecimalToAscii(phi_n);
+  77   1        uart_send_string(".\r");
+  78   1          
+  79   1      
+  80   1      }
+  81          
+  82          
+  83          
+  84          void Encryption_process(uint16_t e, uint16_t n)
+  85          {
+  86   1        uint16_t x,y; 
+  87   1        
+  88   1        //Encrypt_led = 1; 
+  89   1        //Decrypt_led = 0; 
+  90   1        
+  91   1        uart_send_string("- PT input: "); 
+  92   1        
+  93   1          x = uart_receive_3digit_asciiToDecimal();
+  94   1          
+  95   1          if(x<256)
+  96   1          {
+  97   2            //encryption
+  98   2            y = mod_exp(x,e,n);       // RSA encryption is exponentiation to e in n-field 
+  99   2            uart_send('\r');  
+ 100   2            uart_send_string("-> CT output: ");
+ 101   2            uart_send_2Byte_DecimalToAscii(y);
+ 102   2          }
+ 103   1          
+ 104   1          else 
+ 105   1            uart_send_string("Invalid input"); 
+ 106   1      
+ 107   1          
+ 108   1      }
+ 109          
+ 110          void Decryption_process(uint16_t d, uint16_t n)
+ 111          {
+ 112   1        uint16_t x,y; 
+ 113   1        
+ 114   1        //Encrypt_led = 0; 
+ 115   1        //Decrypt_led = 1; 
+C51 COMPILER V9.60.7.0   RSA                                                               01/28/2026 17:09:37 PAGE 3   
+
+ 116   1        
+ 117   1        uart_send_string("- CT input: "); 
+ 118   1        
+ 119   1        y = uart_receive_5digit_asciiToDecimal();
+ 120   1        
+ 121   1        if(y<65536)
+ 122   1        {
+ 123   2          //decryption function
+ 124   2          x = mod_exp(y,d,n); 
+ 125   2          uart_send('\r'); 
+ 126   2          uart_send_string("-> PT output: ");
+ 127   2          uart_send_2Byte_DecimalToAscii(x);
+ 128   2        }
+ 129   1      
+ 130   1        else 
+ 131   1          uart_send_string("Invalid input"); 
+ 132   1        
+ 133   1      }
+ 134          
+ 135          
+ 136          /* 
+ 137          // Recieve ascii char -> Encrypt it -> decrypt it -> resend it (so first input is the final output)
+ 138          // ascii encryption and decryption (fast test)
+ 139          void RSA_test(uint16_t e, uint16_t n, uint16_t d)
+ 140          {
+ 141            uint16_t x,y; 
+ 142            
+ 143            //Encrypt_led = 1; 
+ 144            //Decrypt_led = 0; 
+ 145            
+ 146            uart_send_string ("Enter the plaint text And terminate with Enter:");
+ 147            
+ 148            do {
+ 149              x = uart_receive();
+ 150              y = mod_exp(x,e,n);       // RSA encryption is exponentiation to e in n-field 
+ 151              //uart_send((y>>8));
+ 152              //uart_send((y));
+ 153              
+ 154              y = mod_exp(y,d,n); 
+ 155              uart_send('\r');
+ 156              uart_send((y>>8));
+ 157              uart_send((y));
+ 158              
+ 159            }
+ 160            while(x != '\r'); 
+ 161          
+ 162          }
+ 163          */ 
+*** WARNING C291 IN LINE 21 OF RSA.c: not every exit path returns a value
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =    466    ----
+   CONSTANT SIZE    =    177    ----
+   XDATA SIZE       =   ----    ----
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----      40
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  1 WARNING(S),  0 ERROR(S)

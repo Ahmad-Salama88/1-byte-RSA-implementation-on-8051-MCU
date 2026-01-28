@@ -1,0 +1,169 @@
+C51 COMPILER V9.60.7.0   MAIN                                                              01/28/2026 17:10:52 PAGE 1   
+
+
+C51 COMPILER V9.60.7.0, COMPILATION OF MODULE MAIN
+OBJECT MODULE PLACED IN .\Objects\main.obj
+COMPILER INVOKED BY: C:\Keil_v5\C51\BIN\C51.EXE main.c OPTIMIZE(8,SPEED) BROWSE DEBUG OBJECTEXTEND PRINT(.\Listings\main
+                    -.lst) TABS(2) OBJECT(.\Objects\main.obj)
+
+line level    source
+
+   1          #include <reg51.h>
+   2          #include "config.h"
+   3          #include "uart.h"
+   4          #include "math.h"
+   5          #include "lcd.h"
+   6          #include "RSA.h"
+   7          
+   8          sbit Start_sw = P2^3; 
+   9          //sbit Encrypt_led = P2^4; 
+  10          //sbit Decrypt_led = P2^5; 
+  11          
+  12          uint16_t p,q;   // to large prime numbers - I found that I have to make them 16 bit (even 8-bit is needed) 
+             -to prevent the wrong user input 
+  13          uint16_t n;     // n = p*q
+  14          uint16_t phi_n;   // n = (p-1)*(q-1)
+  15          uint16_t e,d;     // public and private keys
+  16          // x,y;     // variable to assign and calculate both plain text and ciphter text
+  17          
+  18          uint8_t valid_p = 0;
+  19          uint8_t valid_q = 0; 
+  20          
+  21          /********************/ 
+  22          
+  23          
+  24          void main() 
+  25          {
+  26   1        
+  27   1        uint8_t op;    // it determines the needed operation: Encrypt or Decrypt 
+  28   1         
+  29   1          //lcd_init();    // Initialize LCD
+  30   1        uart_init();   // Initialize UART serial 
+  31   1         
+  32   1        
+  33   1      
+  34   1            
+  35   1          while (1) 
+  36   1        {
+  37   2          
+  38   2          uart_send_string("Push the \"Start button\"");
+  39   2              
+  40   2          while(Start_sw != 0);     // wait until start is perssed
+  41   2          
+  42   2          /* Get_firstPrime_p */ 
+  43   2          uart_send_string("\r\r* Enter 1-byte primes:");
+  44   2          uart_send_string("\rp: ");
+  45   2          p = uart_receive_3digit_asciiToDecimal();     // * receive a byte (3 ascii cahacters) - until Enter  *
+  46   2          valid_p = (fermat_primality_test(p) == 1 && p<256);
+  47   2          
+  48   2          if(valid_p) {
+  49   3            uart_send_string("\r-> vaild p\r"); 
+  50   3            delay_ms(800);                      // maybe make it 0.5s ?
+  51   3            
+  52   3            /* Get_SecondPrime_q */ 
+  53   3            uart_send_string("q: ");
+C51 COMPILER V9.60.7.0   MAIN                                                              01/28/2026 17:10:52 PAGE 2   
+
+  54   3            q = uart_receive_3digit_asciiToDecimal(); 
+  55   3            valid_q = (fermat_primality_test(q) == 1 && q<256);
+  56   3          }
+  57   2          
+  58   2          else{
+  59   3              uart_send_string("-> invalid p\r\r"); 
+  60   3              
+  61   3          }
+  62   2            
+  63   2          if(valid_p && valid_q)
+  64   2            {
+  65   3              uart_send_string("\r-> valid q\r\r");
+  66   3              //uart_send_string("\r\rOkay, valid q\rNow calculating the parameters ...\r\r");
+  67   3              
+  68   3              // calculating RSA parameters - it can be a struct and make a function //
+  69   3              n = p*q;
+  70   3              phi_n = (p-1)*(q-1); 
+  71   3              e = selectPubKey(phi_n);      // select e from phi_n field such that e is coprime with phi_n
+  72   3              d = GetPrivKey(e,phi_n);      // get the private key as the inverse of the public key in phi_n field (us
+             -ing EEA)
+  73   3              
+  74   3              delay_ms(800); 
+  75   3              display_RSA_parameters(e,d,phi_n); 
+  76   3              delay_ms(800); 
+  77   3      
+  78   3              uart_send_string("-> Setup done.\r"); 
+  79   3              
+  80   3                      // setup phase is done  
+  81   3                    // The Encryption/Decyption operation 
+  82   3              
+  83   3              uart_send_string("\r\r");
+  84   3              do        
+  85   3              {
+  86   4                uart_send_string("* Operation: "); 
+  87   4                uart_send_string("\r- Enter 'E' for Encryption ,'D' for Decryption, other to exit: ");
+  88   4                op = uart_receive();
+  89   4                uart_send(op); 
+  90   4                uart_send_string("\r\r");
+  91   4                
+  92   4                if(op == 'E') 
+  93   4                {
+  94   5                  Encryption_process(e,n); 
+  95   5                  //RSA_test(e,n,d); 
+  96   5                } 
+  97   4                
+  98   4                 
+  99   4                else if(op == 'D')
+ 100   4                { 
+ 101   5                  Decryption_process(d,n); 
+ 102   5                     
+ 103   5                }
+ 104   4                 
+ 105   4                delay_ms(500); 
+ 106   4                uart_send_string("\r\r");
+ 107   4          
+ 108   4              }
+ 109   3              while(op == 'E' || op == 'D');
+ 110   3      
+ 111   3                
+ 112   3              
+ 113   3            }
+ 114   2            else if(valid_p && !valid_q)
+C51 COMPILER V9.60.7.0   MAIN                                                              01/28/2026 17:10:52 PAGE 3   
+
+ 115   2            {
+ 116   3              uart_send_string("-> invalid q\r\r"); 
+ 117   3            }
+ 118   2            
+ 119   2            
+ 120   2          
+ 121   2              
+ 122   2          }
+ 123   1        
+ 124   1        
+ 125   1        
+ 126   1      }
+ 127          
+ 128          
+ 129          
+ 130          
+ 131          
+ 132          
+ 133          
+ 134          
+ 135          
+ 136          
+ 137          
+ 138          
+ 139          
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =    385    ----
+   CONSTANT SIZE    =    213    ----
+   XDATA SIZE       =   ----    ----
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =     14       1
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

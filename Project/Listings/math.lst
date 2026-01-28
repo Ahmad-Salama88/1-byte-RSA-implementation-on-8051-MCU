@@ -1,0 +1,120 @@
+C51 COMPILER V9.60.7.0   MATH                                                              01/18/2026 16:20:21 PAGE 1   
+
+
+C51 COMPILER V9.60.7.0, COMPILATION OF MODULE MATH
+OBJECT MODULE PLACED IN .\Objects\math.obj
+COMPILER INVOKED BY: C:\Keil_v5\C51\BIN\C51.EXE math.c OPTIMIZE(8,SPEED) BROWSE DEBUG OBJECTEXTEND PRINT(.\Listings\math
+                    -.lst) TABS(2) OBJECT(.\Objects\math.obj)
+
+line level    source
+
+   1          #include "math.h"
+   2          
+   3          
+   4            /* modulo exponetiation based on SQ & MUL algorithm */ 
+   5          uint16_t mod_exp (uint16_t base, uint16_t exp, uint16_t mod)
+   6          {   
+   7   1          char exp_size=16;
+   8   1          uint32_t result;
+   9   1          
+  10   1          if(exp == 0) 
+  11   1            return 1;
+  12   1          
+  13   1          //move the MSB of exp till it react max index
+  14   1          while(!(exp & 0x8000))
+  15   1          {
+  16   2            exp = exp <<1;
+  17   2            exp_size = exp_size - 1;
+  18   2          }
+  19   1          
+  20   1          //for MSB in exp
+  21   1          result = base;
+  22   1          exp = exp << 1;
+  23   1          
+  24   1          //for the rest of the bits
+  25   1          while(exp_size > 1)
+  26   1          {
+  27   2            result =(result*result)%mod;            // square 
+  28   2            if(exp & 0x8000) 
+  29   2              result = (result * base) % mod;         // and Multiply (if bit = 1)
+  30   2            
+  31   2            exp = exp << 1;
+  32   2            exp_size = exp_size - 1;
+  33   2          }
+  34   1          
+  35   1          return result;
+  36   1      }
+  37          
+  38          
+  39          /* get the greatest common divisor */ 
+  40          uint16_t gcd (uint16_t a_big, uint16_t b_small)   // should pass the parameter this way (Bigger number ,sma
+             -ller)
+  41          {
+  42   1        uint16_t temp; 
+  43   1        
+  44   1        while(b_small != 0)
+  45   1        {
+  46   2          temp = b_small; 
+  47   2          b_small = a_big % b_small; 
+  48   2          a_big = temp;  
+  49   2        }
+  50   1        
+  51   1        return a_big; 
+  52   1      }
+  53          
+C51 COMPILER V9.60.7.0   MATH                                                              01/18/2026 16:20:21 PAGE 2   
+
+  54          
+  55          /* primality test based on fermat theorem - using mod exp */ 
+  56          
+  57          uint8_t fermat_primality_test(uint8_t p_candidate)  
+  58          {
+  59   1        
+  60   1        uint8_t a_testbase; 
+  61   1        uint8_t a_test_arr[5] = {2, 3, 5, 7, 13};   
+  62   1        uint8_t i; 
+  63   1        
+  64   1          // 1. Basic cases: 0, 1 are not prime; 2, 3 are prime
+  65   1        
+  66   1          if (p_candidate <= 1) 
+  67   1          return 0;       // 0 for false 
+  68   1        
+  69   1          for (i=0; i<sizeof(a_test_arr); i++)
+  70   1          {
+  71   2              if (p_candidate == a_test_arr[i])
+  72   2                  return 1;           // all are primes (but low values) 
+  73   2          }
+  74   1          
+  75   1        
+  76   1          // 2. Even numbers greater than 2 are not prime
+  77   1        
+  78   1          if (p_candidate % 2 == 0) 
+  79   1          return 0;
+  80   1      
+  81   1        
+  82   1          // 3. Fermat's Little Theorem: a^(n-1) = 1 (mod n) (security level 5)
+  83   1          
+  84   1        for (i=1; i<=5; i=i+1)
+  85   1        {
+  86   2          a_testbase = a_test_arr[i-1];       
+  87   2          if(mod_exp(a_testbase, p_candidate - 1, p_candidate) != 1)
+  88   2                  return 0;       // it is then composite 
+  89   2        }
+  90   1      
+  91   1      
+  92   1          return 1;   // if it passes the 5-time test, it's good probability to be true prime 
+  93   1      }
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =    338    ----
+   CONSTANT SIZE    =      5    ----
+   XDATA SIZE       =   ----    ----
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----      18
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

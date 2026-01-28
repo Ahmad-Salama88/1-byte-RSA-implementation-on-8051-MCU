@@ -1,0 +1,8 @@
+".\Objects\STARTUP.obj",
+".\Objects\main.obj",
+".\Objects\LCD.obj",
+".\Objects\uart.obj",
+".\Objects\math.obj",
+".\Objects\RSA.obj" 
+TO ".\Objects\RSA" 
+PRINT(".\Listings\RSA.m51")
